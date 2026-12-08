@@ -4,8 +4,12 @@
 	import { feature } from 'topojson-client';
 	import type { Topology, GeometryCollection } from 'topojson-specification';
 	import type { FeatureCollection, Geometry } from 'geojson';
-	import { CLIENTS, HOME_BASE, type ClientId, type ClientInfo } from '#lib';
-	import { Globe, RotateCcw, MapPin, Sparkles, X } from '@lucide/svelte';
+	import { CLIENTS, PROJECTS, HOME_BASE, type ClientId, type ClientInfo } from '#lib';
+	import { Globe, List, RotateCcw, MapPin, X } from '@lucide/svelte';
+
+	type ExperienceViewMode = 'globe' | 'list';
+
+	const VIEW_STORAGE_KEY = 'experience-view-preference';
 
 	interface Props {
 		selectedClient: ClientId | null;
@@ -17,6 +21,8 @@
 
 	const DEFAULT_PHI = -22; // Tilt northern hemisphere toward viewer
 	const DEFAULT_GAMMA = -13; // Signature orbital axial tilt
+
+	let viewMode = $state<ExperienceViewMode>('globe');
 
 	let shellEl: HTMLDivElement | undefined = $state();
 	let viewportEl: HTMLDivElement | undefined = $state();
@@ -41,6 +47,34 @@
 	const selectedClientObj = $derived(
 		selectedClient ? (CLIENTS.find((c) => c.id === selectedClient) ?? null) : null
 	);
+
+	// Chronologically sorted (latest first) client experience entries for LinkedIn-style list view
+	const chronologicalClients = $derived(
+		[...CLIENTS].sort((a, b) => {
+			const endA = a.endDate ?? '9999-12';
+			const endB = b.endDate ?? '9999-12';
+			const endDiff = endB.localeCompare(endA);
+			if (endDiff !== 0) return endDiff;
+			return b.startDate.localeCompare(a.startDate);
+		})
+	);
+
+	function setViewMode(mode: ExperienceViewMode) {
+		viewMode = mode;
+		try {
+			localStorage.setItem(VIEW_STORAGE_KEY, mode);
+		} catch {
+			// Ignore storage restrictions
+		}
+	}
+
+	function toggleViewMode() {
+		setViewMode(viewMode === 'globe' ? 'list' : 'globe');
+	}
+
+	function getProjectCount(clientId: ClientId): number {
+		return PROJECTS.filter((p) => p.clientId === clientId).length;
+	}
 
 	// Pre-build static GeoJSON geometries once
 	const sphereGeometry: d3.GeoSphere = { type: 'Sphere' };
@@ -80,8 +114,8 @@
 			.rotate(rotation);
 
 		const offsetScale = Math.max(0.52, Math.min(1, globeRadius / 335));
-		const edgePadX = viewW < 640 ? 64 : 96;
-		const edgePadY = viewW < 640 ? 26 : 34;
+		const edgePadX = viewW < 640 ? 74 : 112;
+		const edgePadY = viewW < 640 ? 28 : 38;
 
 		return CLIENTS.map((client) => {
 			const visible = isPointVisible(client.coordinates, rotation);
@@ -125,7 +159,6 @@
 			const client = CLIENTS.find((c) => c.id === selectedClient);
 			if (client) {
 				const [lon, lat] = client.coordinates;
-				// Position city in the upper-middle sweet spot of the 3/4 globe
 				targetRotation = [-lon, Math.max(-38, Math.min(-8, -lat + 14)), DEFAULT_GAMMA];
 				lastInteractionTime = performance.now();
 			}
@@ -188,6 +221,15 @@
 	}
 
 	onMount(() => {
+		try {
+			const stored = localStorage.getItem(VIEW_STORAGE_KEY);
+			if (stored === 'list' || stored === 'globe') {
+				viewMode = stored;
+			}
+		} catch {
+			// Ignore storage restrictions
+		}
+
 		if (!worldTopology) {
 			fetch('/geo/countries-110m.json')
 				.then((r) => r.json())
@@ -196,20 +238,32 @@
 					// Fallback if countries fails
 				});
 		}
+	});
 
+	// Run D3 canvas animation loop strictly while globe view is active
+	$effect(() => {
+		if (viewMode !== 'globe') return;
 		const canvas = canvasEl;
-		if (!canvas) return;
+		const viewport = viewportEl;
+		if (!canvas || !viewport) return;
+
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 
+		const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+		let lastW = 0;
+		let lastH = 0;
+
 		function syncCanvasSize() {
-			if (!viewportEl || !canvas) return;
-			const rect = viewportEl.getBoundingClientRect();
+			if (!viewport || !canvas) return;
+			const rect = viewport.getBoundingClientRect();
 			const nextW = Math.max(260, Math.round(rect.width));
 			const nextH = Math.max(240, Math.round(rect.height));
-			if (nextW !== viewW || nextH !== viewH || canvas.width !== Math.round(nextW * dpr)) {
+			if (nextW !== lastW || nextH !== lastH || canvas.width !== Math.round(nextW * dpr)) {
+				lastW = nextW;
+				lastH = nextH;
 				viewW = nextW;
 				viewH = nextH;
 				canvas.width = Math.round(nextW * dpr);
@@ -219,19 +273,18 @@
 
 		syncCanvasSize();
 
-		// Theme palette cache so getComputedStyle is never called per animation frame
 		let palette = {
 			bgBase: '#18181b',
 			ocean: 'rgba(28, 28, 32, 0.78)',
 			land: 'rgba(48, 48, 54, 0.85)',
-			landStroke: 'rgba(170, 170, 175, 0.42)',
-			graticule: 'rgba(255, 255, 255, 0.075)',
-			rim: 'rgba(255, 255, 255, 0.24)',
+			landStroke: 'rgba(170, 170, 175, 0.45)',
+			graticule: 'rgba(255, 255, 255, 0.08)',
+			rim: 'rgba(255, 255, 255, 0.28)',
 			accent: '#9cf6e4',
 			fgPrimary: '#f4f4f5',
-			fgSecondary: '#a1a1aa',
-			fgMuted: '#71717a',
-			borderSubtle: 'rgba(255, 255, 255, 0.13)'
+			fgSecondary: '#d4d4d8',
+			fgMuted: '#a1a1aa',
+			borderSubtle: 'rgba(255, 255, 255, 0.18)'
 		};
 		let dotPattern: CanvasPattern | null = null;
 
@@ -244,17 +297,16 @@
 				bgBase: read('--bg-base', '#18181b'),
 				ocean: read('--globe-ocean', 'rgba(28, 28, 32, 0.78)'),
 				land: read('--globe-land', 'rgba(48, 48, 54, 0.85)'),
-				landStroke: read('--globe-land-stroke', 'rgba(170, 170, 175, 0.42)'),
-				graticule: read('--globe-graticule', 'rgba(255, 255, 255, 0.075)'),
-				rim: read('--globe-rim', 'rgba(255, 255, 255, 0.24)'),
+				landStroke: read('--globe-land-stroke', 'rgba(170, 170, 175, 0.45)'),
+				graticule: read('--globe-graticule', 'rgba(255, 255, 255, 0.08)'),
+				rim: read('--globe-rim', 'rgba(255, 255, 255, 0.28)'),
 				accent: read('--accent', '#9cf6e4'),
 				fgPrimary: read('--fg-primary', '#f4f4f5'),
-				fgSecondary: read('--fg-secondary', '#a1a1aa'),
-				fgMuted: read('--fg-muted', '#71717a'),
-				borderSubtle: read('--border-subtle', 'rgba(255, 255, 255, 0.13)')
+				fgSecondary: read('--fg-secondary', '#d4d4d8'),
+				fgMuted: read('--fg-muted', '#a1a1aa'),
+				borderSubtle: read('--border-subtle', 'rgba(255, 255, 255, 0.18)')
 			};
 
-			// Build 6x6 dotted continent pattern matching the original SVG #land-dots
 			const pCanvas = document.createElement('canvas');
 			pCanvas.width = 6 * dpr;
 			pCanvas.height = 6 * dpr;
@@ -263,9 +315,7 @@
 				pCtx.scale(dpr, dpr);
 				pCtx.fillStyle = palette.fgPrimary;
 				pCtx.globalAlpha = 0.22;
-				pCtx.beginPath();
-				pCtx.arc(1.5, 1.5, 0.85, 0, Math.PI * 2);
-				pCtx.fill();
+				pCtx.fillRect(1, 1, 1.5, 1.5);
 				dotPattern = ctx ? ctx.createPattern(pCanvas, 'repeat') : null;
 			}
 		}
@@ -372,7 +422,7 @@
 				ctx.beginPath();
 				canvasPath(arcGeo);
 				ctx.strokeStyle = isHighlighted ? palette.accent : palette.fgMuted;
-				ctx.globalAlpha = isHighlighted ? 0.88 : 0.3;
+				ctx.globalAlpha = isHighlighted ? 0.92 : 0.34;
 				ctx.lineWidth = isHighlighted ? 1.85 : 1;
 				if (isHighlighted) {
 					ctx.setLineDash([5, 4]);
@@ -384,66 +434,54 @@
 				ctx.restore();
 			}
 
-			// 7. Home Base Marker (Dhaka, Bangladesh)
+			// 7. Home Base Marker (Dhaka, Bangladesh) — precision square reticle
 			if (isPointVisible(HOME_BASE.coordinates, rotation)) {
 				const homePos = projection(HOME_BASE.coordinates);
 				if (homePos) {
 					const [hx, hy] = homePos;
 					ctx.save();
 					ctx.translate(hx, hy);
-					ctx.beginPath();
-					ctx.arc(0, 0, 10, 0, Math.PI * 2);
 					ctx.strokeStyle = palette.fgMuted;
-					ctx.globalAlpha = 0.4;
-					ctx.setLineDash([2, 2]);
+					ctx.globalAlpha = 0.55;
 					ctx.lineWidth = 1;
-					ctx.stroke();
+					ctx.strokeRect(-7, -7, 14, 14);
 
-					ctx.setLineDash([]);
 					ctx.globalAlpha = 1;
-					ctx.beginPath();
-					ctx.arc(0, 0, 3, 0, Math.PI * 2);
 					ctx.fillStyle = palette.fgPrimary;
-					ctx.fill();
+					ctx.fillRect(-2.5, -2.5, 5, 5);
 
-					ctx.font = '500 10px "JetBrains Mono", monospace';
+					ctx.font = '500 12px "JetBrains Mono", monospace';
 					ctx.fillStyle = palette.fgSecondary;
-					ctx.fillText('HQ // DHAKA, BD', 13, 3.5);
+					ctx.fillText('Dhaka, BD', 13, 4);
 					ctx.restore();
 				}
 			}
 
-			// 8. Client Surface Pins & Leader Lines
-			const pulseScale = 1 + 0.14 * Math.sin(now * 0.0024);
+			// 8. Client Surface Pins & Leader Lines — precision square reticles
+			const pulseScale = prefersReducedMotion ? 1 : 1 + 0.12 * Math.sin(now * 0.0024);
 			for (const item of projectedClients) {
 				if (!item.visible) continue;
 				const active = selectedClient === item.client.id || hoveredClient === item.client.id;
 
 				ctx.save();
-				// Leader line from surface coordinate to logo callout
 				ctx.beginPath();
 				ctx.moveTo(item.x, item.y);
 				ctx.lineTo(item.badgeX, item.badgeY);
 				ctx.strokeStyle = active ? palette.accent : palette.fgMuted;
 				ctx.lineWidth = active ? 1.5 : 1.05;
-				ctx.globalAlpha = active ? 0.95 : 0.58;
+				ctx.globalAlpha = active ? 0.95 : 0.62;
 				ctx.stroke();
 
-				// Pulsing surface ring at exact city coordinate
-				const ringR = (active ? 11 : 7) * pulseScale;
-				ctx.beginPath();
-				ctx.arc(item.x, item.y, ringR, 0, Math.PI * 2);
+				const halfBox = (active ? 9.5 : 6.5) * pulseScale;
 				ctx.strokeStyle = active ? palette.accent : palette.fgPrimary;
-				ctx.globalAlpha = active ? 0.85 : 0.42;
+				ctx.globalAlpha = active ? 0.9 : 0.5;
 				ctx.lineWidth = 1.25;
-				ctx.stroke();
+				ctx.strokeRect(item.x - halfBox, item.y - halfBox, halfBox * 2, halfBox * 2);
 
-				// Solid center pin dot
-				ctx.beginPath();
-				ctx.arc(item.x, item.y, active ? 4.2 : 3.2, 0, Math.PI * 2);
+				const dotHalf = active ? 3.5 : 2.5;
 				ctx.fillStyle = active ? palette.accent : palette.fgPrimary;
 				ctx.globalAlpha = 1;
-				ctx.fill();
+				ctx.fillRect(item.x - dotHalf, item.y - dotHalf, dotHalf * 2, dotHalf * 2);
 				ctx.restore();
 			}
 
@@ -454,10 +492,7 @@
 			syncCanvasSize();
 			drawFrame(performance.now());
 		});
-
-		if (viewportEl) {
-			resizeObserver.observe(viewportEl);
-		}
+		resizeObserver.observe(viewport);
 
 		let rafId = 0;
 		let prevTime = performance.now();
@@ -474,7 +509,6 @@
 
 			if (!isDragging) {
 				if (targetRotation) {
-					// Smooth spring interpolation toward selected client city
 					const dLambda = ((((targetRotation[0] - rotation[0]) % 360) + 540) % 360) - 180;
 					const dPhi = targetRotation[1] - rotation[1];
 					const dGamma = targetRotation[2] - rotation[2];
@@ -492,9 +526,8 @@
 							rotation[2] + dGamma * factor
 						];
 					}
-				} else if (!selectedClient && now - lastInteractionTime > 1400) {
-					// Idle auto-rotation around tilted axis
-					const speed = 0.011; // deg per ms
+				} else if (!prefersReducedMotion && !selectedClient && now - lastInteractionTime > 1400) {
+					const speed = 0.011;
 					const nextLambda = (rotation[0] + dt * speed) % 360;
 					const nextPhi = rotation[1] + (DEFAULT_PHI - rotation[1]) * 0.03;
 					rotation = [nextLambda, nextPhi, DEFAULT_GAMMA];
@@ -534,124 +567,147 @@
 </script>
 
 <div class="globe-experience-shell glass-surface tactical-frame" bind:this={shellEl}>
-	<!-- Top Telemetry Header Bar -->
+	<!-- Top View Toggle & Orientation Bar -->
 	<div class="globe-telemetry-bar">
 		<div class="telemetry-left">
-			<span class="status-dot"></span>
-			<Globe size={14} />
-			<span class="mono-label">GEO_VIS // CLIENTS &amp; STUDIOS [ORTHO_3D]</span>
+			<div class="view-mode-switch" role="group" aria-label="Experience display mode">
+				<button
+					type="button"
+					class="view-switch-btn {viewMode === 'globe' ? 'is-active' : ''}"
+					onclick={() => setViewMode('globe')}
+					aria-pressed={viewMode === 'globe'}
+					aria-label="Interactive globe view"
+					title="Globe view"
+				>
+					<Globe size={15} />
+				</button>
+				<button
+					type="button"
+					class="view-switch-btn {viewMode === 'list' ? 'is-active' : ''}"
+					onclick={() => setViewMode('list')}
+					aria-pressed={viewMode === 'list'}
+					aria-label="Chronological list view"
+					title="List view"
+				>
+					<List size={15} />
+				</button>
+			</div>
+
+			<button type="button" class="view-toggle-hint" onclick={toggleViewMode}>
+				{viewMode === 'globe' ? 'Switch to list view' : 'Switch to globe view'}
+			</button>
 		</div>
 
 		<div class="telemetry-right">
-			<span class="coord-readout">
-				AXIS: {rotation[0].toFixed(1)}° / {rotation[1].toFixed(1)}° / TILT {DEFAULT_GAMMA}°
-			</span>
-			{#if selectedClient || targetRotation}
-				<button
-					type="button"
-					class="globe-hud-btn"
-					onclick={resetGlobeView}
-					title="Reset globe orbit and clear filter"
-				>
-					<RotateCcw size={12} />
-					<span>AUTO-ORBIT</span>
-				</button>
+			{#if viewMode === 'globe'}
+				<span class="coord-readout">
+					{rotation[0].toFixed(1)}° / {rotation[1].toFixed(1)}°
+				</span>
+				{#if selectedClient || targetRotation}
+					<button
+						type="button"
+						class="globe-hud-btn"
+						onclick={resetGlobeView}
+						title="Reset globe orbit and clear filter"
+					>
+						<RotateCcw size={13} />
+						<span>Reset orbit</span>
+					</button>
+				{/if}
+			{:else}
+				<span class="list-filter-hint">Select a client to filter projects</span>
+				{#if selectedClient}
+					<button
+						type="button"
+						class="globe-hud-btn"
+						onclick={() => onSelectClient(null)}
+						title="Clear client filter"
+					>
+						<X size={13} />
+						<span>Clear filter</span>
+					</button>
+				{/if}
 			{/if}
 		</div>
 	</div>
 
-	<!-- Full-Width 3/4 Tilted D3 Wireframe Globe Viewport -->
-	<div
-		class="globe-viewport {isDragging ? 'is-dragging' : ''}"
-		bind:this={viewportEl}
-		onpointerdown={onPointerDown}
-		onpointermove={onPointerMove}
-		onpointerup={onPointerUp}
-		onpointercancel={onPointerUp}
-		role="region"
-		aria-label="Interactive 3D globe showing remote client locations"
-	>
-		<canvas class="globe-canvas" bind:this={canvasEl}></canvas>
+	{#if viewMode === 'globe'}
+		<!-- Full-Width 3/4 Tilted D3 Wireframe Globe Viewport -->
+		<div
+			class="globe-viewport {isDragging ? 'is-dragging' : ''}"
+			bind:this={viewportEl}
+			onpointerdown={onPointerDown}
+			onpointermove={onPointerMove}
+			onpointerup={onPointerUp}
+			onpointercancel={onPointerUp}
+			role="region"
+			aria-label="Interactive 3D globe showing remote client locations"
+		>
+			<canvas class="globe-canvas" bind:this={canvasEl}></canvas>
 
-		<!-- HTML Overlay for Larger Interactive Client Node Cards on Globe -->
-		<div class="globe-markers-overlay">
-			{#each projectedClients as item (item.client.id)}
-				{@const isSelected = selectedClient === item.client.id}
-				{@const isHovered = hoveredClient === item.client.id}
-				{#if item.visible}
-					<button
-						type="button"
-						class="globe-client-pin {isSelected ? 'is-selected' : ''} {isHovered
-							? 'is-hovered'
-							: ''}"
-						style="left: {(item.badgeX / viewW) * 100}%; top: {(item.badgeY / viewH) * 100}%;"
-						onclick={(e) => handleClientClick(item.client, e)}
-						onmouseenter={() => (hoveredClient = item.client.id)}
-						onmouseleave={() => (hoveredClient = null)}
-						aria-pressed={isSelected}
-						title="Filter projects by {item.client.name} ({item.client.location})"
-					>
-						<span class="pin-logo-box">
-							{#if item.client.logoType === 'svg-mask'}
+			<!-- HTML Overlay for Sharp Square Interactive Client Node Callouts -->
+			<div class="globe-markers-overlay">
+				{#each projectedClients as item (item.client.id)}
+					{@const isSelected = selectedClient === item.client.id}
+					{@const isHovered = hoveredClient === item.client.id}
+					{#if item.visible}
+						<button
+							type="button"
+							class="globe-client-pin {isSelected ? 'is-selected' : ''} {isHovered
+								? 'is-hovered'
+								: ''} {item.client.isCurrent ? 'is-current' : ''}"
+							style="left: {(item.badgeX / viewW) * 100}%; top: {(item.badgeY / viewH) * 100}%;"
+							onclick={(e) => handleClientClick(item.client, e)}
+							onmouseenter={() => (hoveredClient = item.client.id)}
+							onmouseleave={() => (hoveredClient = null)}
+							aria-pressed={isSelected}
+							title="Filter projects by {item.client.name} ({item.client.location})"
+						>
+							<span class="pin-logo" aria-hidden="true">
+								{#if item.client.logoType === 'svg-mask'}
+									<span
+										class="masked-svg-logo"
+										style="-webkit-mask-image: url('{item.client.logo}'); mask-image: url('{item
+											.client.logo}');"
+									></span>
+								{:else}
+									<img src={item.client.logo} alt="" class="client-pin-img" />
+								{/if}
+							</span>
+							<span class="pin-meta">
+								<span class="pin-name">{item.client.name}</span>
+								<span class="pin-city">{item.client.location}</span>
+							</span>
+						</button>
+					{/if}
+				{/each}
+			</div>
+
+			<!-- Bottom-Left Selected Client Detailed Panel -->
+			{#if selectedClientObj}
+				<aside
+					class="selected-client-card"
+					aria-label="Selected client details: {selectedClientObj.detailName}"
+				>
+					<div class="detail-card-main">
+						<div class="detail-logo">
+							{#if selectedClientObj.logoType === 'svg-mask'}
 								<span
 									class="masked-svg-logo"
-									style="-webkit-mask-image: url('{item.client.logo}'); mask-image: url('{item
-										.client.logo}');"
+									style="-webkit-mask-image: url('{selectedClientObj.logo}'); mask-image: url('{selectedClientObj.logo}');"
 								></span>
 							{:else}
 								<img
-									src={item.client.logo}
-									alt=""
-									class="client-pin-img {item.client.id === 'yeggs' ? 'is-rounded' : ''}"
+									src={selectedClientObj.logo}
+									alt="{selectedClientObj.name} logo"
+									class="client-pin-img"
 								/>
 							{/if}
-						</span>
-						<span class="pin-meta">
-							<span class="pin-name">
-								{item.client.name}
-								{#if item.client.isCurrent}
-									<span class="live-pill">NOW</span>
-								{/if}
-							</span>
-							<span class="pin-city">{item.client.location}</span>
-						</span>
-					</button>
-				{/if}
-			{/each}
-		</div>
+						</div>
 
-		<!-- Bottom-Left Selected Client Detailed Card -->
-		{#if selectedClientObj}
-			<aside
-				class="selected-client-card tactical-frame"
-				aria-label="Selected client details: {selectedClientObj.detailName}"
-			>
-				<div class="detail-card-main">
-					<div class="detail-logo-wrap">
-						{#if selectedClientObj.logoType === 'svg-mask'}
-							<span
-								class="masked-svg-logo"
-								style="-webkit-mask-image: url('{selectedClientObj.logo}'); mask-image: url('{selectedClientObj.logo}');"
-							></span>
-						{:else}
-							<img
-								src={selectedClientObj.logo}
-								alt="{selectedClientObj.name} logo"
-								class="client-pin-img {selectedClientObj.id === 'yeggs' ? 'is-rounded' : ''}"
-							/>
-						{/if}
-					</div>
-
-					<div class="detail-info">
-						<div class="detail-top-line">
-							<span class="detail-company">{selectedClientObj.detailName}</span>
-							<div class="detail-actions">
-								{#if selectedClientObj.isCurrent}
-									<span class="active-badge">
-										<Sparkles size={10} />
-										CURRENT
-									</span>
-								{/if}
+						<div class="detail-info">
+							<div class="detail-top-line">
+								<span class="detail-company">{selectedClientObj.detailName}</span>
 								<button
 									type="button"
 									class="detail-close-btn"
@@ -659,39 +715,92 @@
 									aria-label="Close client details and clear filter"
 									title="Close details"
 								>
-									<X size={13} />
+									<X size={15} />
 								</button>
 							</div>
-						</div>
 
-						<div class="detail-roles">
-							{selectedClientObj.roles.join(' · ')}
-						</div>
+							<div class="detail-roles">
+								{selectedClientObj.roles.join(' · ')}
+							</div>
 
-						<div class="detail-meta-row">
-							<span class="detail-loc">
-								<MapPin size={12} />
-								{selectedClientObj.location}
-							</span>
-							<span class="detail-period">{selectedClientObj.period}</span>
+							<div class="detail-meta-row">
+								<span class="detail-loc">
+									<MapPin size={14} />
+									{selectedClientObj.location}
+								</span>
+								<span class="detail-period">{selectedClientObj.period}</span>
+							</div>
 						</div>
 					</div>
-				</div>
-			</aside>
-		{/if}
+				</aside>
+			{/if}
 
-		<div class="globe-bottom-fade" aria-hidden="true"></div>
-		<div class="globe-drag-hint">
-			<span>DRAG TO ORBIT // CLICK NODE TO FILTER</span>
+			<div class="globe-bottom-fade" aria-hidden="true"></div>
+			<div class="globe-drag-hint">
+				<span>Drag to orbit · Select a client to filter</span>
+			</div>
 		</div>
-	</div>
+	{:else}
+		<!-- Chronological LinkedIn-Style Client Experience List -->
+		<div class="experience-list-view" role="region" aria-label="Chronological client experience">
+			<ol class="experience-timeline">
+				{#each chronologicalClients as client (client.id)}
+					{@const isSelected = selectedClient === client.id}
+					{@const projectCount = getProjectCount(client.id)}
+					<li class="timeline-entry">
+						<button
+							type="button"
+							class="timeline-row {isSelected ? 'is-selected' : ''} {client.isCurrent
+								? 'is-current'
+								: ''}"
+							onclick={(e) => handleClientClick(client, e)}
+							aria-pressed={isSelected}
+							title="Filter projects by {client.name}"
+						>
+							<span class="timeline-rail" aria-hidden="true">
+								<span class="timeline-node"></span>
+							</span>
+
+							<span class="timeline-logo" aria-hidden="true">
+								{#if client.logoType === 'svg-mask'}
+									<span
+										class="masked-svg-logo"
+										style="-webkit-mask-image: url('{client.logo}'); mask-image: url('{client.logo}');"
+									></span>
+								{:else}
+									<img src={client.logo} alt="" class="client-pin-img" />
+								{/if}
+							</span>
+
+							<span class="timeline-primary">
+								<span class="timeline-company">{client.detailName}</span>
+								<span class="timeline-roles">{client.roles.join(' · ')}</span>
+							</span>
+
+							<span class="timeline-meta">
+								<span class="timeline-period">{client.period}</span>
+								<span class="timeline-submeta">
+									<span class="timeline-loc">
+										<MapPin size={13} />
+										{client.location}
+									</span>
+									<span class="timeline-dot" aria-hidden="true">·</span>
+									<span>{projectCount} {projectCount === 1 ? 'project' : 'projects'}</span>
+								</span>
+							</span>
+						</button>
+					</li>
+				{/each}
+			</ol>
+		</div>
+	{/if}
 </div>
 
 <style>
 	.globe-experience-shell {
-		border-radius: 16px;
+		border-radius: 0;
 		overflow: hidden;
-		margin-bottom: 1.75rem;
+		margin-bottom: 1.5rem;
 	}
 
 	.globe-telemetry-bar {
@@ -700,12 +809,10 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		padding: 0.75rem 1.25rem;
-		border-bottom: 1px solid var(--border-subtle);
+		padding: 0.65rem 1.25rem;
+		border-bottom: 1px solid var(--border-hairline);
 		background: var(--bg-chip);
-		font-family: var(--font-mono);
-		font-size: 0.7rem;
-		letter-spacing: 0.08em;
+		font-size: var(--text-sm);
 		color: var(--fg-secondary);
 	}
 
@@ -713,37 +820,101 @@
 	.telemetry-right {
 		display: flex;
 		align-items: center;
-		gap: 0.55rem;
+		gap: 0.75rem;
 	}
 
-	.status-dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background-color: var(--accent);
-		box-shadow: 0 0 8px var(--accent);
+	/* Square Connected Globe / List View Toggle Switch */
+	.view-mode-switch {
+		display: inline-flex;
+		align-items: stretch;
+		border: 1px solid var(--border-strong);
+		background: var(--bg-surface);
+		flex-shrink: 0;
+	}
+
+	.view-switch-btn {
+		position: relative;
+		width: 34px;
+		height: 30px;
+		padding: 0;
+		border: none;
+		border-radius: 0;
+		background: transparent;
+		color: var(--fg-muted);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		transition:
+			background-color 0.18s ease,
+			color 0.18s ease;
+	}
+
+	.view-switch-btn + .view-switch-btn {
+		border-left: 1px solid var(--border-subtle);
+	}
+
+	.view-switch-btn:hover {
+		background: var(--bg-chip-hover);
+		color: var(--fg-primary);
+	}
+
+	.view-switch-btn.is-active {
+		background: var(--accent-soft);
+		color: var(--accent-text);
+	}
+
+	.view-switch-btn.is-active::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 2px;
+		background: var(--accent);
+	}
+
+	.view-toggle-hint {
+		padding: 0.15rem 0;
+		border: none;
+		background: transparent;
+		color: var(--fg-secondary);
+		font-family: var(--font-sans);
+		font-size: var(--text-sm);
+		font-weight: 500;
+		transition: color 0.18s ease;
+	}
+
+	.view-toggle-hint:hover {
+		color: var(--fg-primary);
 	}
 
 	.coord-readout {
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
 		color: var(--fg-muted);
 		font-variant-numeric: tabular-nums;
+	}
+
+	.list-filter-hint {
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
 	}
 
 	.globe-hud-btn {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.35rem;
-		padding: 0.25rem 0.6rem;
-		border-radius: 6px;
+		gap: 0.4rem;
+		padding: 0.3rem 0.65rem;
+		border-radius: 0;
 		border: 1px solid var(--border-strong);
 		background: var(--bg-surface);
 		color: var(--fg-primary);
-		font-family: var(--font-mono);
-		font-size: 0.65rem;
-		letter-spacing: 0.06em;
+		font-family: var(--font-sans);
+		font-size: var(--text-sm);
+		font-weight: 500;
 		transition:
-			border-color 0.2s ease,
-			background-color 0.2s ease;
+			border-color 0.18s ease,
+			background-color 0.18s ease;
 	}
 
 	.globe-hud-btn:hover {
@@ -751,6 +922,7 @@
 		background: var(--accent-soft);
 	}
 
+	/* --- Globe View --- */
 	.globe-viewport {
 		position: relative;
 		width: 100%;
@@ -773,7 +945,6 @@
 		pointer-events: none;
 	}
 
-	/* Larger, high-clarity Geo-Vis Node Cards */
 	.globe-client-pin {
 		position: absolute;
 		transform: translate(-50%, -50%);
@@ -781,47 +952,44 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.65rem;
-		padding: 0.48rem 0.85rem 0.48rem 0.52rem;
-		border-radius: 10px;
+		padding: 0.5rem 0.85rem 0.5rem 0.65rem;
+		border-radius: 0;
 		background: var(--bg-glass-strong);
 		backdrop-filter: blur(12px);
 		-webkit-backdrop-filter: blur(12px);
 		border: 1px solid var(--border-strong);
 		color: var(--fg-primary);
-		box-shadow: 0 10px 28px -6px oklch(0% 0 0 / 0.55);
+		box-shadow: 0 12px 28px -8px oklch(0% 0 0 / 0.52);
 		text-align: left;
 		transition:
-			transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-			border-color 0.2s ease,
-			box-shadow 0.2s ease,
-			background-color 0.2s ease;
+			transform 0.18s var(--ease-out-expo),
+			border-color 0.18s ease,
+			background-color 0.18s ease;
+	}
+
+	.globe-client-pin.is-current {
+		border-left: 2px solid var(--accent);
 	}
 
 	.globe-client-pin:hover,
 	.globe-client-pin.is-hovered {
-		transform: translate(-50%, -50%) scale(1.05);
+		transform: translate(-50%, -50%) translateY(-2px);
 		border-color: var(--accent);
 	}
 
 	.globe-client-pin.is-selected {
 		border-color: var(--accent);
 		background: var(--bg-surface);
-		box-shadow:
-			0 0 0 1px var(--accent),
-			0 12px 32px -6px var(--accent-glow);
+		box-shadow: 0 0 0 1px var(--accent);
 	}
 
-	.pin-logo-box {
-		width: 34px;
-		height: 34px;
-		border-radius: 7px;
-		background: var(--bg-chip);
-		border: 1px solid var(--border-subtle);
+	.pin-logo {
+		width: 24px;
+		height: 24px;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
-		padding: 4px;
 	}
 
 	.masked-svg-logo {
@@ -835,11 +1003,12 @@
 		mask-repeat: no-repeat;
 		-webkit-mask-position: center;
 		mask-position: center;
-		transition: background-color 0.2s ease;
+		transition: background-color 0.18s ease;
 	}
 
 	.globe-client-pin.is-selected .masked-svg-logo,
-	.selected-client-card .masked-svg-logo {
+	.selected-client-card .masked-svg-logo,
+	.timeline-row.is-selected .masked-svg-logo {
 		background-color: var(--accent-text);
 	}
 
@@ -849,60 +1018,42 @@
 		object-fit: contain;
 	}
 
-	.client-pin-img.is-rounded {
-		border-radius: 4px;
-	}
-
 	.pin-meta {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		line-height: 1.2;
+		gap: 1px;
+		line-height: 1.25;
 	}
 
 	.pin-name {
 		font-family: var(--font-display);
-		font-size: 0.86rem;
-		font-weight: 700;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--fg-primary);
 		white-space: nowrap;
 	}
 
-	.live-pill {
-		font-family: var(--font-mono);
-		font-size: 0.6rem;
-		padding: 2px 5px;
-		border-radius: 4px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 700;
-	}
-
 	.pin-city {
-		font-family: var(--font-mono);
-		font-size: 0.7rem;
+		font-size: 0.8125rem;
 		color: var(--fg-secondary);
 		white-space: nowrap;
 	}
 
-	/* Bottom-Left Selected Client Detailed Card */
+	/* Bottom-Left Selected Client Detailed Panel */
 	.selected-client-card {
 		position: absolute;
 		bottom: 16px;
 		left: 16px;
 		z-index: 5;
-		width: min(390px, calc(100% - 32px));
-		padding: 0.9rem 1rem;
-		border-radius: 12px;
-		border: 1px solid var(--accent-border);
+		width: min(410px, calc(100% - 32px));
+		padding: 1rem 1.15rem;
+		border-radius: 0;
+		border: 1px solid var(--border-strong);
+		border-left: 2px solid var(--accent);
 		background: var(--bg-glass-strong);
 		backdrop-filter: blur(16px);
 		-webkit-backdrop-filter: blur(16px);
-		box-shadow:
-			inset 3px 0 0 0 var(--accent),
-			0 16px 38px -8px oklch(0% 0 0 / 0.6);
+		box-shadow: 0 16px 38px -8px oklch(0% 0 0 / 0.55);
 		color: var(--fg-primary);
 		pointer-events: auto;
 	}
@@ -910,16 +1061,13 @@
 	.detail-card-main {
 		display: flex;
 		align-items: flex-start;
-		gap: 0.85rem;
+		gap: 0.9rem;
 	}
 
-	.detail-logo-wrap {
-		width: 40px;
-		height: 40px;
-		border-radius: 9px;
-		background: var(--bg-surface);
-		border: 1px solid var(--border-subtle);
-		padding: 6px;
+	.detail-logo {
+		width: 30px;
+		height: 30px;
+		margin-top: 2px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -931,7 +1079,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
+		gap: 0.3rem;
 	}
 
 	.detail-top-line {
@@ -943,46 +1091,27 @@
 
 	.detail-company {
 		font-family: var(--font-display);
-		font-size: 0.94rem;
+		font-size: var(--text-body);
 		font-weight: 700;
 		color: var(--fg-primary);
 	}
 
-	.detail-actions {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-shrink: 0;
-	}
-
-	.active-badge {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.22rem;
-		font-family: var(--font-mono);
-		font-size: 0.58rem;
-		font-weight: 700;
-		padding: 0.14rem 0.44rem;
-		border-radius: 999px;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-
 	.detail-close-btn {
-		width: 22px;
-		height: 22px;
-		border-radius: 6px;
+		width: 26px;
+		height: 26px;
+		border-radius: 0;
 		border: 1px solid var(--border-subtle);
-		background: var(--bg-chip);
+		background: transparent;
 		color: var(--fg-secondary);
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		padding: 0;
+		flex-shrink: 0;
 		transition:
-			border-color 0.2s ease,
-			color 0.2s ease,
-			background-color 0.2s ease;
+			border-color 0.18s ease,
+			color 0.18s ease,
+			background-color 0.18s ease;
 	}
 
 	.detail-close-btn:hover {
@@ -992,9 +1121,8 @@
 	}
 
 	.detail-roles {
-		font-size: 0.8rem;
+		font-size: var(--text-sm);
 		color: var(--fg-secondary);
-		font-weight: 500;
 	}
 
 	.detail-meta-row {
@@ -1003,17 +1131,23 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;
-		margin-top: 0.2rem;
-		font-family: var(--font-mono);
-		font-size: 0.68rem;
+		margin-top: 0.25rem;
+		padding-top: 0.45rem;
+		border-top: 1px solid var(--border-hairline);
+		font-size: var(--text-sm);
 		color: var(--fg-muted);
 	}
 
 	.detail-loc {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.28rem;
+		gap: 0.32rem;
 		color: var(--fg-secondary);
+	}
+
+	.detail-period {
+		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.globe-bottom-fade {
@@ -1025,81 +1159,280 @@
 		opacity: 0.65;
 	}
 
-	/* Control instruction moved to bottom-right */
 	.globe-drag-hint {
 		position: absolute;
 		bottom: 14px;
 		right: 18px;
 		z-index: 3;
-		font-family: var(--font-mono);
-		font-size: 0.64rem;
-		letter-spacing: 0.08em;
-		color: var(--fg-secondary);
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
 		pointer-events: none;
+	}
+
+	/* --- LinkedIn-Style Chronological Experience List View --- */
+	.experience-list-view {
+		width: 100%;
+	}
+
+	.experience-timeline {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.timeline-entry + .timeline-entry {
+		border-top: 1px solid var(--border-hairline);
+	}
+
+	.timeline-row {
+		position: relative;
+		width: 100%;
+		display: grid;
+		grid-template-columns: 20px 34px minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		padding: 1.2rem 1.4rem;
+		border: none;
+		border-left: 2px solid transparent;
+		border-radius: 0;
+		background: transparent;
+		color: var(--fg-primary);
+		text-align: left;
+		font: inherit;
+		transition:
+			background-color 0.18s ease,
+			border-color 0.18s ease;
+	}
+
+	.timeline-row:hover {
+		background: var(--bg-chip-hover);
+	}
+
+	.timeline-row.is-selected {
+		background: var(--accent-soft);
+		border-left-color: var(--accent);
+	}
+
+	.timeline-rail {
+		position: relative;
+		align-self: stretch;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.timeline-rail::before {
+		content: '';
+		position: absolute;
+		top: -1.2rem;
+		bottom: -1.2rem;
+		left: 50%;
+		width: 1px;
+		background: var(--border-subtle);
+		transform: translateX(-50%);
+	}
+
+	.timeline-entry:first-child .timeline-rail::before {
+		top: 50%;
+	}
+
+	.timeline-entry:last-child .timeline-rail::before {
+		bottom: 50%;
+	}
+
+	.timeline-node {
+		position: relative;
+		z-index: 1;
+		width: 9px;
+		height: 9px;
+		background: var(--bg-surface);
+		border: 1.5px solid var(--border-strong);
+		transition:
+			background-color 0.18s ease,
+			border-color 0.18s ease;
+	}
+
+	.timeline-row.is-current .timeline-node {
+		border-color: var(--accent);
+		background: var(--accent);
+	}
+
+	.timeline-row.is-selected .timeline-node,
+	.timeline-row:hover .timeline-node {
+		border-color: var(--accent);
+	}
+
+	.timeline-logo {
+		width: 32px;
+		height: 32px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.timeline-primary {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		min-width: 0;
+	}
+
+	.timeline-company {
+		font-family: var(--font-display);
+		font-size: var(--text-body);
+		font-weight: 700;
+		color: var(--fg-primary);
+		line-height: 1.3;
+	}
+
+	.timeline-row.is-selected .timeline-company {
+		color: var(--accent-text);
+	}
+
+	.timeline-roles {
+		font-size: var(--text-sm);
+		color: var(--fg-secondary);
+		line-height: 1.4;
+	}
+
+	.timeline-meta {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.24rem;
+		text-align: right;
+		flex-shrink: 0;
+	}
+
+	.timeline-period {
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+		color: var(--fg-secondary);
+		white-space: nowrap;
+	}
+
+	.timeline-submeta {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: var(--text-sm);
+		color: var(--fg-muted);
+		white-space: nowrap;
+	}
+
+	.timeline-loc {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.28rem;
+	}
+
+	.timeline-dot {
+		color: var(--border-strong);
+	}
+
+	@media (max-width: 760px) {
+		.timeline-row {
+			grid-template-columns: 16px 28px minmax(0, 1fr);
+			align-items: start;
+			padding: 1rem 1rem;
+			gap: 0.35rem 0.75rem;
+		}
+
+		.timeline-rail::before {
+			top: -1rem;
+			bottom: -1rem;
+		}
+
+		.timeline-entry:first-child .timeline-rail::before {
+			top: 0.65rem;
+		}
+
+		.timeline-entry:last-child .timeline-rail::before {
+			bottom: calc(100% - 0.65rem);
+		}
+
+		.timeline-rail {
+			padding-top: 0.35rem;
+			align-items: flex-start;
+		}
+
+		.timeline-logo {
+			width: 26px;
+			height: 26px;
+			margin-top: 0.1rem;
+		}
+
+		.timeline-meta {
+			grid-column: 3;
+			align-items: flex-start;
+			text-align: left;
+			margin-top: 0.25rem;
+		}
+
+		.timeline-period,
+		.timeline-submeta {
+			white-space: normal;
+			flex-wrap: wrap;
+		}
 	}
 
 	@media (max-width: 640px) {
 		.globe-telemetry-bar {
-			padding: 0.55rem 0.85rem;
-			font-size: 0.62rem;
-			gap: 0.45rem;
+			padding: 0.55rem 0.9rem;
+			gap: 0.5rem;
 		}
 
-		.coord-readout {
+		.coord-readout,
+		.list-filter-hint {
 			display: none;
 		}
 
 		.globe-viewport {
 			aspect-ratio: 1 / 1;
-			min-height: 300px;
-			max-height: 380px;
+			min-height: 310px;
+			max-height: 390px;
 		}
 
 		.globe-client-pin {
-			padding: 0.32rem 0.58rem 0.32rem 0.36rem;
-			gap: 0.42rem;
+			padding: 0.35rem 0.6rem 0.35rem 0.45rem;
+			gap: 0.45rem;
 		}
 
-		.pin-logo-box {
-			width: 25px;
-			height: 25px;
+		.pin-logo {
+			width: 20px;
+			height: 20px;
 		}
 
 		.pin-name {
-			font-size: 0.72rem;
+			font-size: 0.8125rem;
 		}
 
 		.pin-city {
-			font-size: 0.58rem;
+			display: none;
 		}
 
 		.selected-client-card {
 			bottom: 10px;
 			left: 10px;
 			width: calc(100% - 20px);
-			padding: 0.65rem 0.78rem;
-		}
-
-		.detail-logo-wrap {
-			width: 32px;
-			height: 32px;
-			padding: 4px;
-		}
-
-		.detail-company {
-			font-size: 0.84rem;
-		}
-
-		.detail-roles {
-			font-size: 0.74rem;
-		}
-
-		.detail-meta-row {
-			font-size: 0.62rem;
+			padding: 0.8rem 0.9rem;
 		}
 
 		.globe-drag-hint {
 			display: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.view-switch-btn,
+		.timeline-row,
+		.timeline-node,
+		.globe-client-pin {
+			transition: none;
 		}
 	}
 </style>

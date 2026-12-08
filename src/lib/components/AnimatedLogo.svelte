@@ -138,8 +138,9 @@
 
 	.loader-group {
 		transform-origin: 16.5px 16.5px;
-		stroke-linejoin: round;
-		stroke-linecap: round;
+		stroke-linejoin: miter;
+		stroke-miterlimit: 3;
+		stroke-linecap: square;
 	}
 
 	.top-shape {

@@ -9,6 +9,8 @@ export interface ClientInfo {
 	location: string;
 	country: string;
 	coordinates: [number, number]; // [longitude, latitude]
+	startDate: string; // YYYY-MM
+	endDate?: string; // YYYY-MM, omitted if current
 	period: string;
 	isCurrent?: boolean;
 	roles: string[];
@@ -31,16 +33,18 @@ export interface ProjectItem {
 	description?: string;
 	role?: string;
 	stack?: string[];
-	statusBadge?: string;
+	statusNote?: string;
 }
 
 export interface ExpertiseCategory {
 	id: string;
-	code: string;
 	title: string;
+	accentColor: string;
 	items: {
 		name: string;
-		tag: string;
+		detail: string;
+		isCode?: boolean;
+		hoverColor?: string;
 	}[];
 }
 
@@ -49,13 +53,13 @@ export interface SocialChannel {
 	label: string;
 	handle: string;
 	href: string;
-	code: string;
 	copyValue?: string;
 	download?: boolean;
 }
 
 export const HOME_BASE = {
-	city: 'Dhaka, Bangladesh',
+	city: 'Dhaka',
+	fullLocation: 'Dhaka, Bangladesh',
 	timeZone: 'Asia/Dhaka',
 	coordinates: [90.4125, 23.8103] as [number, number]
 };
@@ -64,16 +68,17 @@ export const CLIENTS: ClientInfo[] = [
 	{
 		id: 'honeyfrost-mt',
 		name: 'Forthyones Limited',
-		detailName: 'Forthyones Limited • Honeyfrost',
+		detailName: 'Forthyones Limited · Honeyfrost',
 		location: 'Marsa, Malta',
 		country: 'Malta',
 		coordinates: [14.4953, 35.8792],
-		period: 'May 2025 – Current',
+		startDate: '2025-05',
+		period: 'May 2025 - Present',
 		isCurrent: true,
-		roles: ['Minecraft Add-on Developer', 'Full Stack Engineer'],
+		roles: ['Minecraft Add-on Developer', 'Full Stack Engineer', 'Remote'],
 		logo: '/clients/honeyfrost.svg',
 		logoType: 'svg-mask',
-		labelOffset: [88, 44]
+		labelOffset: [92, 46]
 	},
 	{
 		id: 'honeyfrost-fr',
@@ -82,11 +87,13 @@ export const CLIENTS: ClientInfo[] = [
 		location: 'Chessenaz, France',
 		country: 'France',
 		coordinates: [6.0375, 46.0319],
-		period: 'Apr 2021 – Mar 2025',
-		roles: ['Minecraft Add-on Developer'],
+		startDate: '2021-04',
+		endDate: '2025-03',
+		period: 'Apr 2021 - Mar 2025',
+		roles: ['Minecraft Add-on Developer', 'Remote'],
 		logo: '/clients/honeyfrost.svg',
 		logoType: 'svg-mask',
-		labelOffset: [-88, -46]
+		labelOffset: [-92, -48]
 	},
 	{
 		id: 'yeggs',
@@ -95,11 +102,13 @@ export const CLIENTS: ClientInfo[] = [
 		location: 'Del Mar, California',
 		country: 'United States',
 		coordinates: [-117.2653, 32.9595],
-		period: 'Jan 2022 – Sep 2022',
-		roles: ['Minecraft Add-on Developer'],
+		startDate: '2022-01',
+		endDate: '2022-09',
+		period: 'Jan 2022 - Sep 2022',
+		roles: ['Minecraft Add-on Developer', 'Remote'],
 		logo: '/clients/yeggs.webp',
 		logoType: 'webp',
-		labelOffset: [86, 42]
+		labelOffset: [90, 44]
 	},
 	{
 		id: 'leadpro',
@@ -108,11 +117,13 @@ export const CLIENTS: ClientInfo[] = [
 		location: 'San Jose, California',
 		country: 'United States',
 		coordinates: [-121.8863, 37.3382],
-		period: 'Oct 2020 – Jun 2022',
-		roles: ['Minecraft Add-on Developer'],
+		startDate: '2020-10',
+		endDate: '2022-06',
+		period: 'Oct 2020 - Jun 2022',
+		roles: ['Minecraft Add-on Developer', 'Remote'],
 		logo: '/clients/leadpro.svg',
 		logoType: 'svg',
-		labelOffset: [-86, -44]
+		labelOffset: [-90, -46]
 	}
 ];
 
@@ -347,7 +358,7 @@ const RAW_PROJECTS: ProjectItem[] = [
 		externalUrl: 'https://chunk.gg/@razzleberries/seven-wonders',
 		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'NPC Behavior'],
-		statusBadge: 'DELISTED // ARCHIVE'
+		statusNote: 'Delisted'
 	},
 	{
 		id: 'toxic-tides',
@@ -386,90 +397,93 @@ export const PROJECTS: ProjectItem[] = [...RAW_PROJECTS].sort((a, b) =>
 export const EXPERTISE: ExpertiseCategory[] = [
 	{
 		id: 'minecraft-bedrock',
-		code: 'SYS.01 // BEDROCK_ENGINE',
 		title: 'Minecraft Bedrock',
+		accentColor: 'var(--brand-minecraft)',
 		items: [
 			{
 				name: 'Scripting API',
-				tag: '@minecraft/server'
+				detail: '@minecraft/server',
+				isCode: true
 			},
 			{
 				name: 'Add-ons',
-				tag: 'BP // RP'
+				detail: 'Behavior & resource packs'
 			},
 			{
 				name: 'Level Design',
-				tag: 'GAMEPLAY_LOOP // NPC'
+				detail: 'Gameplay loops & NPCs'
 			},
 			{
 				name: 'Entity Behavior',
-				tag: 'MOBS // BOSS_AI'
+				detail: 'Mobs & boss AI'
 			},
 			{
 				name: 'JSON UI',
-				tag: 'HUD // SCREENS'
+				detail: 'Custom HUDs & screens'
 			},
 			{
 				name: 'Structures',
-				tag: 'JIGSAW // NBT'
+				detail: 'Jigsaw & NBT generation'
 			},
 			{
 				name: 'Worldgen',
-				tag: 'BIOMES // FEATURES'
+				detail: 'Biomes & terrain features'
 			}
 		]
 	},
 	{
 		id: 'web',
-		code: 'SYS.02 // FULLSTACK_WEB',
 		title: 'Web',
+		accentColor: 'var(--accent-text)',
 		items: [
 			{
 				name: 'React',
-				tag: 'FRONTEND'
+				detail: 'Frontend applications',
+				hoverColor: 'var(--brand-react)'
 			},
 			{
 				name: 'SvelteKit',
-				tag: 'FULLSTACK'
+				detail: 'Full-stack architecture',
+				hoverColor: 'var(--brand-svelte)'
 			},
 			{
 				name: 'PostgreSQL',
-				tag: 'RELATIONAL_DB'
+				detail: 'Relational databases',
+				hoverColor: 'var(--brand-postgres)'
 			},
 			{
 				name: 'DevOps',
-				tag: 'CI/CD'
+				detail: 'CI/CD & deployments',
+				hoverColor: 'var(--accent-text)'
 			},
 			{
 				name: 'Supabase',
-				tag: 'BAAS // AUTH'
+				detail: 'Auth & managed backend',
+				hoverColor: 'var(--brand-supabase)'
 			},
 			{
 				name: 'Resend',
-				tag: 'COMMS // SMTP'
+				detail: 'Transactional email',
+				hoverColor: 'var(--brand-resend)'
 			}
 		]
 	},
 	{
 		id: 'ai',
-		code: 'SYS.03 // NEURAL_SYSTEMS',
 		title: 'AI',
+		accentColor: 'var(--brand-ai)',
 		items: [
 			{
-				name: 'Self-hosted LMs',
-				tag: 'LOCAL_INFERENCE'
-			},
-			{
 				name: 'ASR Models',
-				tag: 'SPEECH // AUDIO'
+				detail: 'Speech & audio pipelines'
 			},
 			{
 				name: 'Classifier LMs',
-				tag: 'DECISIONS_API'
+				detail: 'Routing & tagging'
 			},
 			{
 				name: 'AI Integrations',
-				tag: 'PIPELINES'
+				detail: 'Tool pipelines'
 			}
 		]
 	}
@@ -479,60 +493,52 @@ export const SOCIAL_CHANNELS: SocialChannel[] = [
 	{
 		id: 'email',
 		label: 'Email',
-		handle: 'Direct transmission',
-		href: 'mailto:da4thedge@gmail.com',
-		code: 'CH_01 // SMTP'
+		handle: 'da4thedge@gmail.com',
+		href: 'mailto:da4thedge@gmail.com'
 	},
 	{
 		id: 'discord',
 		label: 'Discord',
-		handle: 'Real-time comms',
+		handle: 'Click to copy username',
 		href: '',
-		copyValue: 'da_4th_edge',
-		code: 'CH_02 // WUMPUS'
+		copyValue: 'da_4th_edge'
 	},
 	{
 		id: 'linkedin',
 		label: 'LinkedIn',
 		handle: 'Professional network',
-		href: 'https://www.linkedin.com/in/da4thedge',
-		code: 'CH_03 // CORPO_RAT'
+		href: 'https://www.linkedin.com/in/da4thedge'
 	},
 	{
 		id: 'github',
 		label: 'GitHub',
 		handle: 'Source repositories',
-		href: 'https://github.com/Da4ThEdge',
-		code: 'CH_04 // GIT'
+		href: 'https://github.com/Da4ThEdge'
 	},
 	{
 		id: 'x',
 		label: 'X',
 		handle: 'Updates & thoughts',
-		href: 'https://x.com/da4thedge',
-		code: 'CH_05 // X_CORP'
+		href: 'https://x.com/da4thedge'
 	},
 	/*{
 		id: 'curseforge',
 		label: 'CurseForge',
 		handle: 'Published mods & add-ons',
-		href: '',
-		code: 'CH_06 // CF'
+		href: ''
 	},*/
 	{
 		id: 'youtube',
 		label: 'YouTube',
 		handle: 'Showcases & trailers',
-		href: 'https://www.youtube.com/@Da4ThEdge',
-		code: 'CH_07 // YT'
+		href: 'https://www.youtube.com/@Da4ThEdge'
 	},
 	{
 		id: 'resume',
 		label: 'Résumé',
 		handle: 'Download CV (PDF)',
 		href: '/resume.pdf',
-		download: true,
-		code: 'CH_08 // CV'
+		download: true
 	}
 ];
 

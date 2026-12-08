@@ -605,8 +605,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.65rem;
-		padding: 0.45rem 0.9rem;
-		border-radius: 999px;
+		padding: 0.5rem 0.95rem;
+		border-radius: 0;
 		background: var(--bg-glass-strong);
 		min-width: 0;
 		max-width: calc(100vw - 220px);
@@ -614,9 +614,8 @@
 
 	.lightbox-counter {
 		font-family: var(--font-mono);
-		font-size: 0.72rem;
+		font-size: var(--text-sm);
 		font-weight: 600;
-		letter-spacing: 0.06em;
 		color: var(--accent-text);
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
@@ -624,13 +623,13 @@
 
 	.meta-divider {
 		width: 1px;
-		height: 13px;
+		height: 14px;
 		background: var(--border-subtle);
 		flex-shrink: 0;
 	}
 
 	.lightbox-title {
-		font-size: 0.88rem;
+		font-size: var(--text-sm);
 		font-weight: 600;
 		color: var(--fg-primary);
 		white-space: nowrap;
@@ -642,9 +641,9 @@
 		pointer-events: auto;
 		display: inline-flex;
 		align-items: center;
-		gap: 0.2rem;
+		gap: 0.15rem;
 		padding: 0.25rem;
-		border-radius: 999px;
+		border-radius: 0;
 		background: var(--bg-glass-strong);
 		flex-shrink: 0;
 	}
@@ -652,7 +651,7 @@
 	.ctrl-btn {
 		width: 34px;
 		height: 34px;
-		border-radius: 999px;
+		border-radius: 0;
 		border: 1px solid transparent;
 		background: transparent;
 		color: var(--fg-primary);
@@ -685,12 +684,12 @@
 	.zoom-readout-btn {
 		height: 34px;
 		padding: 0 0.55rem;
-		border-radius: 999px;
+		border-radius: 0;
 		border: 1px solid transparent;
 		background: transparent;
 		color: var(--fg-secondary);
 		font-family: var(--font-mono);
-		font-size: 0.72rem;
+		font-size: var(--text-sm);
 		font-variant-numeric: tabular-nums;
 		display: inline-flex;
 		align-items: center;
@@ -729,7 +728,7 @@
 		max-height: none;
 		flex-shrink: 0;
 		object-fit: contain;
-		border-radius: 8px;
+		border-radius: 0;
 		border: 1px solid var(--border-subtle);
 		box-shadow: 0 24px 64px -12px oklch(0% 0 0 / 0.75);
 		transition:
@@ -748,9 +747,9 @@
 		top: 50%;
 		transform: translateY(-50%);
 		z-index: 15;
-		width: 46px;
-		height: 46px;
-		border-radius: 999px;
+		width: 44px;
+		height: 44px;
+		border-radius: 0;
 		border: 1px solid var(--border-strong);
 		background: var(--bg-glass-strong);
 		color: var(--fg-primary);
@@ -758,15 +757,15 @@
 		align-items: center;
 		justify-content: center;
 		transition:
-			border-color 0.2s ease,
-			background-color 0.2s ease,
-			transform 0.2s ease;
+			border-color 0.18s ease,
+			background-color 0.18s ease,
+			transform 0.18s ease;
 	}
 
 	.nav-arrow:hover {
 		border-color: var(--accent);
 		background: var(--accent-soft);
-		transform: translateY(-50%) scale(1.06);
+		transform: translateY(-50%);
 	}
 
 	.nav-arrow.prev {
@@ -786,9 +785,9 @@
 		z-index: 20;
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.45rem;
 		padding: 0.4rem;
-		border-radius: 12px;
+		border-radius: 0;
 		background: var(--bg-glass-strong);
 		max-width: calc(100vw - 2rem);
 		overflow-x: auto;
@@ -798,7 +797,7 @@
 		position: relative;
 		width: 72px;
 		height: 42px;
-		border-radius: 7px;
+		border-radius: 0;
 		overflow: hidden;
 		border: 1.5px solid transparent;
 		background: var(--bg-surface);
