@@ -1042,6 +1042,32 @@
 		</div>
 
 		<!-- Interactive Drag/Swipe Carousel Gallery -->
+		{#snippet projectCardBody(project: ProjectItem)}
+			<div class="card-body">
+				<h3 class="card-title">{project.title}</h3>
+
+				<p class="card-submeta">
+					{#if project.clientId === 'confidential'}
+						{project.publisher}
+					{:else}
+						Publisher: {project.publisher}{project.statusNote ? ` · ${project.statusNote}` : ''}
+					{/if}
+				</p>
+
+				{#if project.clientId !== 'confidential' && project.dateLabel}
+					<p class="card-date">{project.dateLabel}</p>
+				{/if}
+
+				{#if project.description}
+					<p class="card-desc">{project.description}</p>
+				{/if}
+
+				{#if project.stack && project.stack.length > 0}
+					<p class="card-stack-line">{project.stack.join(' · ')}</p>
+				{/if}
+			</div>
+		{/snippet}
+
 		<div
 			class="projects-gallery-shell"
 			onmouseenter={() => (isCarouselPaused = true)}
@@ -1065,7 +1091,6 @@
 				aria-label="Draggable project cards track"
 			>
 				{#each filteredProjects as project (project.id)}
-					{@const clientObj = CLIENTS.find((c) => c.id === project.clientId)}
 					{#if project.externalUrl}
 						<a
 							href={project.externalUrl}
@@ -1091,39 +1116,7 @@
 								</div>
 							</div>
 
-							<div class="card-body">
-								<div class="card-top-meta">
-									<span class="card-client">
-										{#if clientObj}
-											<span class="mini-client-logo" aria-hidden="true">
-												{#if clientObj.logoType === 'svg-mask'}
-													<span
-														class="masked-logo"
-														style="-webkit-mask-image: url('{clientObj.logo}'); mask-image: url('{clientObj.logo}');"
-													></span>
-												{:else}
-													<img src={clientObj.logo} alt="" draggable="false" />
-												{/if}
-											</span>
-										{/if}
-										<span>{project.clientName}</span>
-									</span>
-									{#if project.dateLabel}
-										<span class="card-date">{project.dateLabel}</span>
-									{/if}
-								</div>
-
-								<h3 class="card-title">{project.title}</h3>
-
-								<p class="card-submeta">
-									Publisher: {project.publisher}{#if project.statusNote}
-										· {project.statusNote}{/if}
-								</p>
-
-								{#if project.stack && project.stack.length > 0}
-									<p class="card-stack-line">{project.stack.join(' · ')}</p>
-								{/if}
-							</div>
+							{@render projectCardBody(project)}
 						</a>
 					{:else if project.screenshots && project.screenshots.length > 0}
 						<button
@@ -1152,34 +1145,7 @@
 								</div>
 							</div>
 
-							<div class="card-body">
-								<div class="card-top-meta">
-									<span class="card-client">
-										{#if clientObj}
-											<span class="mini-client-logo" aria-hidden="true">
-												<span
-													class="masked-logo"
-													style="-webkit-mask-image: url('{clientObj.logo}'); mask-image: url('{clientObj.logo}');"
-												></span>
-											</span>
-										{/if}
-										<span>{project.clientName}</span>
-									</span>
-									{#if project.dateLabel}
-										<span class="card-date">{project.dateLabel}</span>
-									{/if}
-								</div>
-
-								<h3 class="card-title">{project.title}</h3>
-
-								{#if project.description}
-									<p class="card-desc">{project.description}</p>
-								{/if}
-
-								{#if project.stack && project.stack.length > 0}
-									<p class="card-stack-line">{project.stack.join(' · ')}</p>
-								{/if}
-							</div>
+							{@render projectCardBody(project)}
 						</button>
 					{:else}
 						<article class="project-card glass-surface tactical-frame">
@@ -1199,24 +1165,7 @@
 								{/if}
 							</div>
 
-							<div class="card-body">
-								<div class="card-top-meta">
-									<span class="card-client">{project.clientName}</span>
-									{#if project.role}
-										<span class="card-date">{project.role}</span>
-									{/if}
-								</div>
-
-								<h3 class="card-title">{project.title}</h3>
-
-								{#if project.description}
-									<p class="card-desc">{project.description}</p>
-								{/if}
-
-								{#if project.stack && project.stack.length > 0}
-									<p class="card-stack-line">{project.stack.join(' · ')}</p>
-								{/if}
-							</div>
+							{@render projectCardBody(project)}
 						</article>
 					{/if}
 				{/each}
@@ -1538,12 +1487,31 @@
 	.navbar-links {
 		display: flex;
 		align-items: center;
+		flex: 1 1 auto;
 		gap: 0.25rem;
 		min-width: 0;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+		padding: 4px 2px;
+		margin: -4px -2px;
+	}
+
+	.navbar-links::-webkit-scrollbar {
+		display: none;
+	}
+
+	.nav-link:first-child {
+		margin-inline-start: auto;
+	}
+
+	.nav-link:last-child {
+		margin-inline-end: auto;
 	}
 
 	.nav-link {
 		position: relative;
+		flex-shrink: 0;
 		display: inline-flex;
 		align-items: center;
 		padding: 0.45rem 0.85rem;
@@ -2088,48 +2056,12 @@
 		flex: 1;
 	}
 
-	.card-top-meta {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		font-size: var(--text-sm);
-		color: var(--fg-secondary);
-	}
-
-	.card-client {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.42rem;
-		font-weight: 500;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.mini-client-logo {
-		width: 15px;
-		height: 15px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-	}
-
-	.mini-client-logo img {
-		width: 100%;
-		height: 100%;
-		object-fit: contain;
-	}
-
 	.card-date {
 		font-family: var(--font-mono);
 		font-size: var(--text-sm);
+		line-height: 1.4;
 		font-variant-numeric: tabular-nums;
 		color: var(--fg-muted);
-		white-space: nowrap;
-		flex-shrink: 0;
 	}
 
 	.card-title {
@@ -2429,10 +2361,30 @@
 		}
 	}
 
+	@media (max-width: 780px) {
+		.header-inner {
+			padding: 0.8rem 1.1rem;
+			gap: 0.75rem;
+		}
+
+		.logo-scroll-readout {
+			display: none;
+		}
+
+		.nav-link {
+			padding: 0.4rem 0.65rem;
+		}
+
+		.nav-link::after {
+			left: 0.65rem;
+			right: 0.65rem;
+		}
+	}
+
 	@media (max-width: 640px) {
 		.header-inner {
-			padding: 0.65rem 0.9rem;
-			gap: 0.5rem;
+			padding: 0.6rem 0.75rem;
+			gap: 0.35rem;
 		}
 
 		.brand-name,
@@ -2441,30 +2393,31 @@
 		}
 
 		.brand-logo-btn {
-			padding: 0.15rem;
+			padding: 0.12rem;
+			gap: 0;
 		}
 
 		.brand-logo-btn :global(.logo-wrapper) {
-			width: 30px !important;
-			height: 30px !important;
+			width: 28px !important;
+			height: 28px !important;
 		}
 
 		.navbar-links {
-			gap: 0.1rem;
+			gap: 0.05rem;
 		}
 
 		.nav-link {
-			padding: 0.35rem 0.48rem;
+			padding: 0.4rem 0.38rem;
 			font-size: 0.8125rem;
 		}
 
 		.nav-link::after {
-			left: 0.48rem;
-			right: 0.48rem;
+			left: 0.38rem;
+			right: 0.38rem;
 		}
 
 		.theme-toggle-btn {
-			padding: 0.42rem;
+			padding: 0.4rem;
 		}
 
 		.theme-label {
@@ -2530,6 +2483,27 @@
 
 		.site-footer {
 			padding-top: 1.35rem;
+		}
+	}
+
+	@media (max-width: 390px) {
+		.header-inner {
+			padding: 0.55rem 0.65rem;
+			gap: 0.25rem;
+		}
+
+		.nav-link {
+			padding: 0.38rem 0.3rem;
+			font-size: 0.75rem;
+		}
+
+		.nav-link::after {
+			left: 0.3rem;
+			right: 0.3rem;
+		}
+
+		.theme-toggle-btn {
+			padding: 0.36rem;
 		}
 	}
 

@@ -31,7 +31,6 @@ export interface ProjectItem {
 	externalUrl?: string;
 	screenshots?: string[];
 	description?: string;
-	role?: string;
 	stack?: string[];
 	statusNote?: string;
 }
@@ -134,9 +133,8 @@ const RAW_PROJECTS: ProjectItem[] = [
 		clientId: 'confidential',
 		clientName: 'Confidential',
 		publisher: 'Confidential',
-		sortDate: '9999-01-02',
+		sortDate: '2025-05-01',
 		description: 'Experience developing internal accounting and database applications.',
-		role: 'Full Stack Developer',
 		stack: ['SvelteKit', 'Tailwind CSS', 'PostgreSQL', 'Supabase', 'Resend']
 	},
 	{
@@ -145,9 +143,8 @@ const RAW_PROJECTS: ProjectItem[] = [
 		clientId: 'confidential',
 		clientName: 'Confidential',
 		publisher: 'Confidential',
-		sortDate: '9999-01-01',
+		sortDate: '2026-06-01',
 		description: 'Experience developing Minecraft-themed UIs for showcase purposes.',
-		role: 'Frontend Developer',
 		stack: ['SvelteKit', 'Tailwind CSS']
 	},
 	{
@@ -161,7 +158,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/17-rlcraft.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/062d87b7-819a-437d-9493-2a6603449220',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Scripting API', 'Add-ons', 'JSON UI']
 	},
 	{
@@ -175,7 +171,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/16-pirate-mashup.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/71a4d392-a036-4c17-ad18-851614fd2a33',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'JSON UI', 'QA']
 	},
 	{
@@ -189,7 +184,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/15-skyblock-hd-mashup.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/87936efd-3667-41be-a41e-394f6d3f79ec',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'QA']
 	},
 	{
@@ -203,7 +197,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/14-boss-expansion.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/70c45b79-0478-42dc-bdbf-e7feadd4dba1',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Boss AI', 'QA']
 	},
 	{
@@ -217,7 +210,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/13-warden-dimension.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/c36c3b17-eed5-4f24-a641-256356237d2c',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Boss AI', 'Structures', 'NPC Behavior', 'Entity Behavior']
 	},
 	{
@@ -231,7 +223,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/9-planes-expansion.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/570ee8d3-e112-4a21-817a-b62bb5e0d690',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Vehicle Mechanics', 'Structures', 'NPC Behavior']
 	},
 	{
@@ -245,7 +236,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/8-weapons.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/d16d0068-29d4-4618-9d6b-a75afe9eb005',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Scripting API', 'Weapon Mechanics', 'QA']
 	},
 	{
@@ -259,7 +249,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/12-road-warrior.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/8c1ea59c-1ae8-4db1-b8fa-4183e0687757',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Vehicle Mechanics', 'Weapon Mechanics', 'Boss AI', 'QA']
 	},
 	{
@@ -273,7 +262,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/11-medieval-weapons.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/70290480-241b-4244-9326-7bcd4d646f47',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Weapon Mechanics', 'NPC Behavior']
 	},
 	{
@@ -287,7 +275,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/7-puppy-town.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/6711131d-b9ff-4b62-9599-28cacee74cb5',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Vehicle Mechanics', 'Entity Behavior']
 	},
 	{
@@ -301,7 +288,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/10-anime-plus-plus.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/a775b7bd-c3a9-4abf-bc54-c10fc91e3730',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'JSON UI', 'QA']
 	},
 	{
@@ -315,7 +301,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/5-escape-the-school.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/d6f1fc4d-eaac-4d7d-88e8-83c05a7b86da',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Minigames', 'NPC Behavior']
 	},
 	{
@@ -329,7 +314,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/6-spring-egg-hunt.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/f4137391-a06b-4e63-9067-62115cbf0d51',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Minigames', 'Entity Behavior']
 	},
 	{
@@ -343,7 +327,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/2-miracle-village.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/98fc0e66-0d98-4dc3-a678-dd1b35fdcbc9',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'Entity Behavior']
 	},
 	{
@@ -356,7 +339,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		sortDate: '2021-04-20',
 		thumbnail: '/projects/4-seven-wonders.webp',
 		externalUrl: 'https://chunk.gg/@razzleberries/seven-wonders',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'NPC Behavior'],
 		statusNote: 'Delisted'
 	},
@@ -371,7 +353,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/3-toxic-tides.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/28e7297d-a919-48dc-bd93-3d7de475cb51',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'NPC Behavior']
 	},
 	{
@@ -385,7 +366,6 @@ const RAW_PROJECTS: ProjectItem[] = [
 		thumbnail: '/projects/1-santas-palace.webp',
 		externalUrl:
 			'https://www.minecraft.net/en-us/marketplace/pdp/25a8c9dd-5b77-4cf3-af4d-d7f305b47424',
-		role: 'Minecraft Add-on Developer',
 		stack: ['Level Design', 'NPC Behavior', 'Entity Behavior']
 	}
 ];
@@ -407,7 +387,7 @@ export const EXPERTISE: ExpertiseCategory[] = [
 			},
 			{
 				name: 'Add-ons',
-				detail: 'Behavior & resource packs'
+				detail: 'BP & RP'
 			},
 			{
 				name: 'Level Design',
@@ -415,19 +395,19 @@ export const EXPERTISE: ExpertiseCategory[] = [
 			},
 			{
 				name: 'Entity Behavior',
-				detail: 'Mobs & boss AI'
+				detail: 'Mobs & Boss AI'
 			},
 			{
 				name: 'JSON UI',
-				detail: 'Custom HUDs & screens'
+				detail: 'HUDs & Menus'
 			},
 			{
 				name: 'Structures',
-				detail: 'Jigsaw & NBT generation'
+				detail: 'Jigsaw & NBT'
 			},
 			{
 				name: 'Worldgen',
-				detail: 'Biomes & terrain features'
+				detail: 'Biomes & Features'
 			}
 		]
 	},
@@ -438,32 +418,32 @@ export const EXPERTISE: ExpertiseCategory[] = [
 		items: [
 			{
 				name: 'React',
-				detail: 'Frontend applications',
+				detail: 'Frontend apps',
 				hoverColor: 'var(--brand-react)'
 			},
 			{
 				name: 'SvelteKit',
-				detail: 'Full-stack architecture',
+				detail: 'Full-stack arch',
 				hoverColor: 'var(--brand-svelte)'
 			},
 			{
 				name: 'PostgreSQL',
-				detail: 'Relational databases',
+				detail: 'Relational DB',
 				hoverColor: 'var(--brand-postgres)'
 			},
 			{
 				name: 'DevOps',
-				detail: 'CI/CD & deployments',
+				detail: 'CI/CD',
 				hoverColor: 'var(--accent-text)'
 			},
 			{
 				name: 'Supabase',
-				detail: 'Auth & managed backend',
+				detail: 'Auth & BaaS',
 				hoverColor: 'var(--brand-supabase)'
 			},
 			{
 				name: 'Resend',
-				detail: 'Transactional email',
+				detail: 'Comms & SMTP',
 				hoverColor: 'var(--brand-resend)'
 			}
 		]
@@ -474,12 +454,12 @@ export const EXPERTISE: ExpertiseCategory[] = [
 		accentColor: 'var(--brand-ai)',
 		items: [
 			{
-				name: 'ASR Models',
-				detail: 'Speech & audio pipelines'
+				name: 'Classifier LMs',
+				detail: 'Decisions API'
 			},
 			{
-				name: 'Classifier LMs',
-				detail: 'Routing & tagging'
+				name: 'ASR Models',
+				detail: 'STT pipelines'
 			},
 			{
 				name: 'AI Integrations',

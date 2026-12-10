@@ -30,6 +30,7 @@
 
 	let viewW = $state(1120);
 	let viewH = $state(520);
+	const isCompactViewport = $derived(viewW < 640);
 
 	// Dynamically compute radius and center from actual viewport dimensions so the globe is always a true circle
 	const globeRadius = $derived(Math.min(viewW * 0.42, viewH * 0.644));
@@ -43,10 +44,6 @@
 
 	let targetRotation = $state<[number, number, number] | null>(null);
 	let lastInteractionTime = 0;
-
-	const selectedClientObj = $derived(
-		selectedClient ? (CLIENTS.find((c) => c.id === selectedClient) ?? null) : null
-	);
 
 	// Chronologically sorted (latest first) client experience entries for LinkedIn-style list view
 	const chronologicalClients = $derived(
@@ -113,15 +110,36 @@
 			.clipAngle(90)
 			.rotate(rotation);
 
+		const isMobile = isCompactViewport;
 		const offsetScale = Math.max(0.52, Math.min(1, globeRadius / 335));
-		const edgePadX = viewW < 640 ? 74 : 112;
-		const edgePadY = viewW < 640 ? 28 : 38;
+		const edgePadX = isMobile ? 74 : 112;
+		const edgePadY = isMobile ? 28 : 38;
+		const expandedHalfW = isMobile ? Math.min(viewW * 0.5, 144) : Math.min(viewW * 0.5, 189);
+		const expandedMinBottomY = isMobile ? 132 : 162;
+		const expandedMaxBottomY = Math.max(expandedMinBottomY, viewH - 12);
+		const expandedGapAbovePin = isMobile ? 22 : 34;
 
 		return CLIENTS.map((client) => {
 			const visible = isPointVisible(client.coordinates, rotation);
 			const pos = proj(client.coordinates);
 			const x = pos ? pos[0] : 0;
 			const y = pos ? pos[1] : 0;
+			const isSelected = selectedClient === client.id;
+
+			if (isSelected) {
+				return {
+					client,
+					visible,
+					x,
+					y,
+					badgeX: Math.max(expandedHalfW, Math.min(viewW - expandedHalfW, x)),
+					badgeY: Math.max(
+						expandedMinBottomY,
+						Math.min(expandedMaxBottomY, y - expandedGapAbovePin)
+					)
+				};
+			}
+
 			const [dx, dy] = client.labelOffset;
 			const rawBadgeX = x + dx * offsetScale;
 			const rawBadgeY = y + dy * offsetScale;
@@ -153,13 +171,15 @@
 		}
 	});
 
-	// Rotate globe smoothly toward selected client when changed externally or via click
+	// Rotate globe smoothly toward selected client, tilting the pin slightly below dead-center
+	// so the expanded inline callout card opens cleanly above it without obscuring the globe
 	$effect(() => {
 		if (selectedClient) {
 			const client = CLIENTS.find((c) => c.id === selectedClient);
 			if (client) {
 				const [lon, lat] = client.coordinates;
-				targetRotation = [-lon, Math.max(-38, Math.min(-8, -lat + 14)), DEFAULT_GAMMA];
+				const verticalBias = isCompactViewport ? -3 : 3;
+				targetRotation = [-lon, Math.max(-50, Math.min(-14, -lat + verticalBias)), DEFAULT_GAMMA];
 				lastInteractionTime = performance.now();
 			}
 		} else {
@@ -187,7 +207,7 @@
 
 	function onPointerDown(e: PointerEvent) {
 		const target = e.target as HTMLElement | null;
-		if (target?.closest('.globe-client-pin, .globe-hud-btn, .selected-client-card')) return;
+		if (target?.closest('.globe-client-pin, .globe-hud-btn')) return;
 
 		isDragging = true;
 		targetRotation = null;
@@ -651,89 +671,89 @@
 					{@const isSelected = selectedClient === item.client.id}
 					{@const isHovered = hoveredClient === item.client.id}
 					{#if item.visible}
-						<button
-							type="button"
-							class="globe-client-pin {isSelected ? 'is-selected' : ''} {isHovered
-								? 'is-hovered'
-								: ''} {item.client.isCurrent ? 'is-current' : ''}"
-							style="left: {(item.badgeX / viewW) * 100}%; top: {(item.badgeY / viewH) * 100}%;"
-							onclick={(e) => handleClientClick(item.client, e)}
-							onmouseenter={() => (hoveredClient = item.client.id)}
-							onmouseleave={() => (hoveredClient = null)}
-							aria-pressed={isSelected}
-							title="Filter projects by {item.client.name} ({item.client.location})"
-						>
-							<span class="pin-logo" aria-hidden="true">
-								{#if item.client.logoType === 'svg-mask'}
-									<span
-										class="masked-svg-logo"
-										style="-webkit-mask-image: url('{item.client.logo}'); mask-image: url('{item
-											.client.logo}');"
-									></span>
-								{:else}
-									<img src={item.client.logo} alt="" class="client-pin-img" />
-								{/if}
-							</span>
-							<span class="pin-meta">
-								<span class="pin-name">{item.client.name}</span>
-								<span class="pin-city">{item.client.location}</span>
-							</span>
-						</button>
+						{#if isSelected}
+							<aside
+								class="globe-client-pin is-selected {item.client.isCurrent ? 'is-current' : ''}"
+								style="left: {(item.badgeX / viewW) * 100}%; top: {(item.badgeY / viewH) * 100}%;"
+								aria-label="Selected client details: {item.client.detailName}"
+							>
+								<div class="detail-card-main">
+									<div class="detail-logo" aria-hidden="true">
+										{#if item.client.logoType === 'svg-mask'}
+											<span
+												class="masked-svg-logo"
+												style="-webkit-mask-image: url('{item.client.logo}'); mask-image: url('{item
+													.client.logo}');"
+											></span>
+										{:else}
+											<img src={item.client.logo} alt="" class="client-pin-img" />
+										{/if}
+									</div>
+
+									<div class="detail-info">
+										<div class="detail-top-line">
+											<span class="detail-company">{item.client.detailName}</span>
+											<button
+												type="button"
+												class="detail-close-btn"
+												onclick={(e) => {
+													e.stopPropagation();
+													onSelectClient(null);
+												}}
+												aria-label="Close client details and clear filter"
+												title="Close details"
+											>
+												<X size={14} />
+											</button>
+										</div>
+
+										<div class="detail-roles">
+											{item.client.roles.join(' · ')}
+										</div>
+
+										<div class="detail-meta-row">
+											<span class="detail-loc">
+												<MapPin size={13} />
+												{item.client.location}
+											</span>
+											<span class="detail-period">{item.client.period}</span>
+										</div>
+									</div>
+								</div>
+							</aside>
+						{:else}
+							<button
+								type="button"
+								class="globe-client-pin {selectedClient ? 'is-dimmed' : ''} {isHovered
+									? 'is-hovered'
+									: ''} {item.client.isCurrent ? 'is-current' : ''}"
+								style="left: {(item.badgeX / viewW) * 100}%; top: {(item.badgeY / viewH) * 100}%;"
+								onclick={(e) => handleClientClick(item.client, e)}
+								onmouseenter={() => (hoveredClient = item.client.id)}
+								onmouseleave={() => (hoveredClient = null)}
+								aria-pressed={false}
+								title="Filter projects by {item.client.name} ({item.client.location})"
+							>
+								<span class="pin-logo" aria-hidden="true">
+									{#if item.client.logoType === 'svg-mask'}
+										<span
+											class="masked-svg-logo"
+											style="-webkit-mask-image: url('{item.client.logo}'); mask-image: url('{item
+												.client.logo}');"
+										></span>
+									{:else}
+										<img src={item.client.logo} alt="" class="client-pin-img" />
+									{/if}
+								</span>
+								<span class="pin-meta">
+									<span class="pin-name">{item.client.name}</span>
+									<span class="pin-city">{item.client.location}</span>
+								</span>
+							</button>
+						{/if}
 					{/if}
 				{/each}
 			</div>
-
-			<!-- Bottom-Left Selected Client Detailed Panel -->
-			{#if selectedClientObj}
-				<aside
-					class="selected-client-card"
-					aria-label="Selected client details: {selectedClientObj.detailName}"
-				>
-					<div class="detail-card-main">
-						<div class="detail-logo">
-							{#if selectedClientObj.logoType === 'svg-mask'}
-								<span
-									class="masked-svg-logo"
-									style="-webkit-mask-image: url('{selectedClientObj.logo}'); mask-image: url('{selectedClientObj.logo}');"
-								></span>
-							{:else}
-								<img
-									src={selectedClientObj.logo}
-									alt="{selectedClientObj.name} logo"
-									class="client-pin-img"
-								/>
-							{/if}
-						</div>
-
-						<div class="detail-info">
-							<div class="detail-top-line">
-								<span class="detail-company">{selectedClientObj.detailName}</span>
-								<button
-									type="button"
-									class="detail-close-btn"
-									onclick={() => onSelectClient(null)}
-									aria-label="Close client details and clear filter"
-									title="Close details"
-								>
-									<X size={15} />
-								</button>
-							</div>
-
-							<div class="detail-roles">
-								{selectedClientObj.roles.join(' · ')}
-							</div>
-
-							<div class="detail-meta-row">
-								<span class="detail-loc">
-									<MapPin size={14} />
-									{selectedClientObj.location}
-								</span>
-								<span class="detail-period">{selectedClientObj.period}</span>
-							</div>
-						</div>
-					</div>
-				</aside>
-			{/if}
 
 			<div class="globe-bottom-fade" aria-hidden="true"></div>
 			<div class="globe-drag-hint">
@@ -947,6 +967,7 @@
 
 	.globe-client-pin {
 		position: absolute;
+		z-index: 2;
 		transform: translate(-50%, -50%);
 		pointer-events: auto;
 		display: inline-flex;
@@ -963,6 +984,7 @@
 		text-align: left;
 		transition:
 			transform 0.18s var(--ease-out-expo),
+			opacity 0.18s ease,
 			border-color 0.18s ease,
 			background-color 0.18s ease;
 	}
@@ -971,16 +993,45 @@
 		border-left: 2px solid var(--accent);
 	}
 
-	.globe-client-pin:hover,
-	.globe-client-pin.is-hovered {
+	.globe-client-pin.is-dimmed {
+		opacity: 0.72;
+	}
+
+	.globe-client-pin:not(.is-selected):hover,
+	.globe-client-pin:not(.is-selected).is-hovered {
+		z-index: 4;
+		opacity: 1;
 		transform: translate(-50%, -50%) translateY(-2px);
 		border-color: var(--accent);
 	}
 
 	.globe-client-pin.is-selected {
+		z-index: 10;
+		display: block;
+		width: min(350px, calc(100% - 28px));
+		padding: 0.85rem 1rem;
+		transform: translate(-50%, -100%);
+		transform-origin: bottom center;
 		border-color: var(--accent);
-		background: var(--bg-surface);
-		box-shadow: 0 0 0 1px var(--accent);
+		border-left: 2px solid var(--accent);
+		background: var(--bg-glass-strong);
+		backdrop-filter: blur(16px);
+		-webkit-backdrop-filter: blur(16px);
+		box-shadow:
+			0 16px 38px -8px oklch(0% 0 0 / 0.55),
+			0 0 0 1px var(--accent-soft);
+		animation: pin-card-expand 0.22s var(--ease-out-expo);
+	}
+
+	@keyframes pin-card-expand {
+		from {
+			opacity: 0;
+			transform: translate(-50%, -100%) scale(0.92);
+		}
+		to {
+			opacity: 1;
+			transform: translate(-50%, -100%) scale(1);
+		}
 	}
 
 	.pin-logo {
@@ -1007,7 +1058,6 @@
 	}
 
 	.globe-client-pin.is-selected .masked-svg-logo,
-	.selected-client-card .masked-svg-logo,
 	.timeline-row.is-selected .masked-svg-logo {
 		background-color: var(--accent-text);
 	}
@@ -1039,34 +1089,16 @@
 		white-space: nowrap;
 	}
 
-	/* Bottom-Left Selected Client Detailed Panel */
-	.selected-client-card {
-		position: absolute;
-		bottom: 16px;
-		left: 16px;
-		z-index: 5;
-		width: min(410px, calc(100% - 32px));
-		padding: 1rem 1.15rem;
-		border-radius: 0;
-		border: 1px solid var(--border-strong);
-		border-left: 2px solid var(--accent);
-		background: var(--bg-glass-strong);
-		backdrop-filter: blur(16px);
-		-webkit-backdrop-filter: blur(16px);
-		box-shadow: 0 16px 38px -8px oklch(0% 0 0 / 0.55);
-		color: var(--fg-primary);
-		pointer-events: auto;
-	}
-
+	/* Expanded Selected Client Callout Content */
 	.detail-card-main {
 		display: flex;
 		align-items: flex-start;
-		gap: 0.9rem;
+		gap: 0.75rem;
 	}
 
 	.detail-logo {
-		width: 30px;
-		height: 30px;
+		width: 26px;
+		height: 26px;
 		margin-top: 2px;
 		display: flex;
 		align-items: center;
@@ -1079,26 +1111,27 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.3rem;
+		gap: 0.25rem;
 	}
 
 	.detail-top-line {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		justify-content: space-between;
 		gap: 0.5rem;
 	}
 
 	.detail-company {
 		font-family: var(--font-display);
-		font-size: var(--text-body);
+		font-size: 0.9375rem;
 		font-weight: 700;
+		line-height: 1.25;
 		color: var(--fg-primary);
 	}
 
 	.detail-close-btn {
-		width: 26px;
-		height: 26px;
+		width: 24px;
+		height: 24px;
 		border-radius: 0;
 		border: 1px solid var(--border-subtle);
 		background: transparent;
@@ -1121,7 +1154,8 @@
 	}
 
 	.detail-roles {
-		font-size: var(--text-sm);
+		font-size: 0.8125rem;
+		line-height: 1.35;
 		color: var(--fg-secondary);
 	}
 
@@ -1130,18 +1164,18 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
-		margin-top: 0.25rem;
-		padding-top: 0.45rem;
+		gap: 0.35rem 0.6rem;
+		margin-top: 0.2rem;
+		padding-top: 0.4rem;
 		border-top: 1px solid var(--border-hairline);
-		font-size: var(--text-sm);
+		font-size: 0.8125rem;
 		color: var(--fg-muted);
 	}
 
 	.detail-loc {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.32rem;
+		gap: 0.28rem;
 		color: var(--fg-secondary);
 	}
 
@@ -1226,7 +1260,7 @@
 	.timeline-rail::before {
 		content: '';
 		position: absolute;
-		top: -1.2rem;
+		top: calc(-1.2rem - 1px);
 		bottom: -1.2rem;
 		left: 50%;
 		width: 1px;
@@ -1337,27 +1371,30 @@
 	@media (max-width: 760px) {
 		.timeline-row {
 			grid-template-columns: 16px 28px minmax(0, 1fr);
+			grid-template-rows: auto auto;
 			align-items: start;
 			padding: 1rem 1rem;
 			gap: 0.35rem 0.75rem;
 		}
 
+		.timeline-rail {
+			grid-row: 1 / -1;
+			align-self: stretch;
+			padding-top: 0.35rem;
+			align-items: flex-start;
+		}
+
 		.timeline-rail::before {
-			top: -1rem;
+			top: calc(-1rem - 1px);
 			bottom: -1rem;
 		}
 
 		.timeline-entry:first-child .timeline-rail::before {
-			top: 0.65rem;
+			top: calc(0.35rem + 4.5px);
 		}
 
 		.timeline-entry:last-child .timeline-rail::before {
-			bottom: calc(100% - 0.65rem);
-		}
-
-		.timeline-rail {
-			padding-top: 0.35rem;
-			align-items: flex-start;
+			bottom: calc(100% - 0.35rem - 4.5px);
 		}
 
 		.timeline-logo {
@@ -1415,11 +1452,40 @@
 			display: none;
 		}
 
-		.selected-client-card {
-			bottom: 10px;
-			left: 10px;
-			width: calc(100% - 20px);
-			padding: 0.8rem 0.9rem;
+		.globe-client-pin.is-selected {
+			width: min(268px, calc(100% - 20px));
+			padding: 0.62rem 0.72rem;
+		}
+
+		.detail-card-main {
+			gap: 0.55rem;
+		}
+
+		.detail-logo {
+			width: 20px;
+			height: 20px;
+			margin-top: 1px;
+		}
+
+		.detail-info {
+			gap: 0.2rem;
+		}
+
+		.detail-company {
+			font-size: 0.84rem;
+			line-height: 1.2;
+		}
+
+		.detail-roles {
+			font-size: 0.75rem;
+			line-height: 1.3;
+		}
+
+		.detail-meta-row {
+			margin-top: 0.15rem;
+			padding-top: 0.32rem;
+			gap: 0.2rem 0.5rem;
+			font-size: 0.72rem;
 		}
 
 		.globe-drag-hint {
@@ -1433,6 +1499,7 @@
 		.timeline-node,
 		.globe-client-pin {
 			transition: none;
+			animation: none;
 		}
 	}
 </style>
